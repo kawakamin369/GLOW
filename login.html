@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ログイン - Quest Task Manager</title>
+    <link rel="stylesheet" href="common.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .auth-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+        
+        .auth-card {
+            background: var(--dark-card);
+            border-radius: 16px;
+            padding: 3rem;
+            max-width: 450px;
+            width: 100%;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        .auth-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        
+        .auth-title {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+        
+        .auth-subtitle {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 0.75rem;
+            text-align: center;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-weight: 500;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.3s;
+        }
+        
+        .tab.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+        }
+        
+        .auth-form {
+            display: none;
+        }
+        
+        .auth-form.active {
+            display: block;
+        }
+        
+        .password-toggle {
+            position: relative;
+        }
+        
+        .password-toggle-btn {
+            position: absolute;
+            right: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 0.5rem;
+        }
+        
+        .password-toggle-btn:hover {
+            color: var(--primary-color);
+        }
+        
+        @media (max-width: 480px) {
+            .auth-card {
+                padding: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h1 class="auth-title">🎮 Quest Task Manager</h1>
+                <p class="auth-subtitle">ゲーミフィケーション型タスク管理システム</p>
+            </div>
+            
+            <div class="tabs">
+                <div class="tab active" data-tab="login">ログイン</div>
+                <div class="tab" data-tab="register">新規登録</div>
+            </div>
+            
+            <div id="alertContainer"></div>
+            
+            <!-- ログインフォーム -->
+            <form id="loginForm" class="auth-form active">
+                <div class="form-group">
+                    <label class="form-label" for="loginEmail">メールアドレス</label>
+                    <input type="email" id="loginEmail" class="form-input" placeholder="your@email.com" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="loginPassword">パスワード</label>
+                    <div class="password-toggle">
+                        <input type="password" id="loginPassword" class="form-input" placeholder="••••••••" required>
+                        <button type="button" class="password-toggle-btn" onclick="togglePassword('loginPassword')">👁️</button>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" style="width: 100%;">
+                    ログイン
+                </button>
+            </form>
+            
+            <!-- 新規登録フォーム -->
+            <form id="registerForm" class="auth-form">
+                <div class="form-group">
+                    <label class="form-label" for="registerUsername">ユーザー名</label>
+                    <input type="text" id="registerUsername" class="form-input" placeholder="冒険者の名前" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="registerEmail">メールアドレス</label>
+                    <input type="email" id="registerEmail" class="form-input" placeholder="your@email.com" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="registerPassword">パスワード</label>
+                    <div class="password-toggle">
+                        <input type="password" id="registerPassword" class="form-input" placeholder="8文字以上" required minlength="8">
+                        <button type="button" class="password-toggle-btn" onclick="togglePassword('registerPassword')">👁️</button>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="registerPasswordConfirm">パスワード（確認）</label>
+                    <div class="password-toggle">
+                        <input type="password" id="registerPasswordConfirm" class="form-input" placeholder="もう一度入力" required minlength="8">
+                        <button type="button" class="password-toggle-btn" onclick="togglePassword('registerPasswordConfirm')">👁️</button>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-secondary" style="width: 100%;">
+                    アカウント作成
+                </button>
+            </form>
+        </div>
+    </div>
+    
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        // タブ切り替え
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const targetTab = tab.dataset.tab;
+                
+                // タブのアクティブ状態を更新
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                
+                // フォームの表示切り替え
+                document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+                document.getElementById(targetTab + 'Form').classList.add('active');
+                
+                // アラートをクリア
+                clearAlert();
+            });
+        });
+        
+        // パスワード表示切り替え
+        function togglePassword(inputId) {
+            const input = document.getElementById(inputId);
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+        
+        // アラート表示
+        function showAlert(message, type = 'danger') {
+            const alertContainer = document.getElementById('alertContainer');
+            alertContainer.innerHTML = `
+                <div class="alert alert-${type}">
+                    ${message}
+                </div>
+            `;
+        }
+        
+        function clearAlert() {
+            document.getElementById('alertContainer').innerHTML = '';
+        }
+        
+        // ログインフォーム送信
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            clearAlert();
+            
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            
+            try {
+                const user = await login(email, password);
+                showAlert('ログインに成功しました！リダイレクト中...', 'success');
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html';
+                }, 1000);
+            } catch (error) {
+                showAlert(error.message);
+            }
+        });
+        
+        // 新規登録フォーム送信
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            clearAlert();
+            
+            const username = document.getElementById('registerUsername').value.trim();
+            const email = document.getElementById('registerEmail').value.trim();
+            const password = document.getElementById('registerPassword').value;
+            const passwordConfirm = document.getElementById('registerPasswordConfirm').value;
+            
+            // パスワード確認
+            if (password !== passwordConfirm) {
+                showAlert('パスワードが一致しません');
+                return;
+            }
+            
+            if (password.length < 8) {
+                showAlert('パスワードは8文字以上で入力してください');
+                return;
+            }
+            
+            try {
+                const user = await register(username, email, password);
+                showAlert('アカウントが作成されました！リダイレクト中...', 'success');
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html';
+                }, 1000);
+            } catch (error) {
+                showAlert(error.message);
+            }
+        });
+        
+        // 既にログイン済みの場合はダッシュボードへリダイレクト
+        if (getCurrentUser()) {
+            window.location.href = 'dashboard.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>タスク管理 - Quest Task Manager</title>
+    <link rel="stylesheet" href="common.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <style>
+        .navbar {
+            background: var(--dark-card);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .navbar-menu {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .navbar-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        
+        .navbar-link:hover, .navbar-link.active {
+            color: var(--text-primary);
+            background: var(--dark-card-hover);
+        }
+        
+        .date-selector {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .date-nav-btn {
+            padding: 0.5rem 1rem;
+            background: var(--dark-card);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .date-nav-btn:hover {
+            border-color: var(--primary-color);
+            background: var(--dark-card-hover);
+        }
+        
+        .date-display {
+            flex: 1;
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+        
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .task-item {
+            background: var(--dark-card);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        
+        .task-item:hover {
+            border-color: var(--primary-color);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .task-item.completed {
+            opacity: 0.7;
+        }
+        
+        .task-checkbox {
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            accent-color: var(--success-color);
+        }
+        
+        .task-checkbox:disabled {
+            cursor: not-allowed;
+        }
+        
+        .task-content {
+            flex: 1;
+        }
+        
+        .task-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        
+        .task-title.completed {
+            text-decoration: line-through;
+            color: var(--text-secondary);
+        }
+        
+        .task-meta {
+            display: flex;
+            gap: 1rem;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+        
+        .task-project {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .task-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: none;
+            background: var(--dark-bg);
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+        
+        .icon-btn:hover:not(:disabled) {
+            background: var(--primary-color);
+            color: white;
+        }
+        
+        .icon-btn.delete:hover:not(:disabled) {
+            background: var(--danger-color);
+        }
+        
+        .icon-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+        
+        .add-task-section {
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 2px solid var(--border-color);
+        }
+        
+        .task-limit-warning {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid var(--warning-color);
+            color: var(--warning-color);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .edit-time-warning {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--danger-color);
+            color: var(--danger-color);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 1rem;
+            }
+            
+            .navbar-menu {
+                flex-wrap: wrap;
+            }
+            
+            .task-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .task-actions {
+                width: 100%;
+                justify-content: flex-end;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ナビゲーションバー -->
+    <nav class="navbar">
+        <div class="navbar-brand">🎮 Quest Task Manager</div>
+        <div class="navbar-menu">
+            <a href="dashboard.html" class="navbar-link">
+                <i class="fas fa-home"></i> ダッシュボード
+            </a>
+            <a href="tasks.html" class="navbar-link active">
+                <i class="fas fa-tasks"></i> タスク
+            </a>
+            <a href="goals.html" class="navbar-link">
+                <i class="fas fa-bullseye"></i> 目標
+            </a>
+            <a href="projects.html" class="navbar-link">
+                <i class="fas fa-folder"></i> プロジェクト
+            </a>
+            <a href="mindmap.html" class="navbar-link">
+                <i class="fas fa-project-diagram"></i> マップ
+            </a>
+            <button onclick="logout()" class="btn btn-danger">
+                <i class="fas fa-sign-out-alt"></i> ログアウト
+            </button>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <!-- 日付選択 -->
+        <div class="date-selector">
+            <button class="date-nav-btn" onclick="changeDate(-1)">
+                <i class="fas fa-chevron-left"></i> 前日
+            </button>
+            <div class="date-display" id="dateDisplay">2024年1月1日（月）</div>
+            <button class="date-nav-btn" onclick="changeDate(1)">
+                次日 <i class="fas fa-chevron-right"></i>
+            </button>
+            <button class="date-nav-btn" onclick="goToToday()">
+                <i class="fas fa-calendar-day"></i> 今日
+            </button>
+        </div>
+        
+        <!-- 編集時間警告 -->
+        <div id="editWarning" class="edit-time-warning hidden">
+            <i class="fas fa-exclamation-triangle"></i>
+            <div>
+                <strong>編集不可の時間帯です</strong><br>
+                タスクの編集・追加は前日19:00～当日10:00のみ可能です
+            </div>
+        </div>
+        
+        <!-- タスクリスト -->
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-list-check"></i> 
+                今日のタスク 
+                <span id="taskCount" style="margin-left: 0.5rem; color: var(--text-secondary);">(0/5)</span>
+            </div>
+            
+            <div id="taskLimitWarning" class="task-limit-warning hidden">
+                <i class="fas fa-info-circle"></i>
+                <span>1日に設定できるタスクは5個までです</span>
+            </div>
+            
+            <div id="taskList" class="task-list">
+                <!-- タスクがここに表示されます -->
+            </div>
+            
+            <div id="emptyState" class="text-center" style="padding: 3rem; color: var(--text-secondary);">
+                <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+                <p>タスクがまだありません</p>
+                <p style="font-size: 0.875rem;">下のボタンから新しいタスクを追加しましょう！</p>
+            </div>
+            
+            <!-- タスク追加セクション -->
+            <div class="add-task-section">
+                <button id="addTaskBtn" class="btn btn-primary" onclick="showAddTaskModal()">
+                    <i class="fas fa-plus"></i> タスクを追加
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- タスク追加・編集モーダル -->
+    <div id="taskModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span id="modalTitle">新しいタスクを追加</span>
+            </div>
+            <form id="taskForm">
+                <div class="form-group">
+                    <label class="form-label" for="taskTitle">タスク名 *</label>
+                    <input type="text" id="taskTitle" class="form-input" placeholder="例: 朝のランニング" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="taskDescription">説明（任意）</label>
+                    <textarea id="taskDescription" class="form-input form-textarea" placeholder="タスクの詳細を入力..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="taskProject">プロジェクト（任意）</label>
+                    <select id="taskProject" class="form-input form-select">
+                        <option value="">プロジェクトを選択...</option>
+                    </select>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeTaskModal()">
+                        キャンセル
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> 保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script src="gamification.js"></script>
+    <script>
+        // 認証チェック
+        const currentUser = requireAuth();
+        
+        // 現在選択中の日付
+        let selectedDate = new Date();
+        let tasks = [];
+        let projects = [];
+        let editingTaskId = null;
+        
+        // 初期化
+        async function init() {
+            updateDateDisplay();
+            await loadProjects();
+            await loadTasks();
+        }
+        
+        // プロジェクト一覧を読み込み
+        async function loadProjects() {
+            try {
+                projects = await ProjectAPI.getAll(currentUser.id);
+                
+                const projectSelect = document.getElementById('taskProject');
+                projectSelect.innerHTML = '<option value="">プロジェクトを選択...</option>';
+                
+                projects.forEach(project => {
+                    const option = document.createElement('option');
+                    option.value = project.id;
+                    option.textContent = project.title;
+                    projectSelect.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Failed to load projects:', error);
+            }
+        }
+        
+       // 達成率を更新
+        async function updateAchievementRate() {
+            try {
+                const dateStr = selectedDate.toISOString().split('T')[0];
+                const today = new Date().toISOString().split('T')[0];
+                
+                // 今日のタスクのみ達成率に反映 
+                if (dateStr !== today) return;
+                
+                // 達成率を日間タスクベースで計算
+                const achievementRate = await calculateAchievementRate(currentUser.id);
+                
+                const completedTasks = tasks.filter(t => t.is_completed).length;
+                const totalTasks = tasks.length;
+                
+                // 経験値を計算
+                const expGained = completedTasks * POINT_VALUES.daily;
+                
+                // 日次達成記録を作成/更新
+                const achievement = {
+                    user_id: currentUser.id,
+                    date: new Date().toISOString(),
+                    achievement_rate: achievementRate,
+                    tasks_set: totalTasks,
+                    tasks_completed: completedTasks,
+                    exp_gained: expGained,
+                    bonus_exp: 0
+                };
+                
+                await DailyAchievementAPI.create(achievement);
+                
+                // ユーザーの経験値と達成率を更新
+                const user = await fetch(`tables/users/${currentUser.id}`).then(r => r.json());
+                const newTotalExp = user.total_exp + expGained;
+                
+                // レベルを計算
+                const newLevel = calculateLevel(newTotalExp, achievementRate);
+                
+                await updateUser(currentUser.id, {
+                    total_exp: newTotalExp,
+                    level: newLevel,
+                    total_achievement_rate: achievementRate
+                });
+                
+            } catch (error) {
+                console.error('Failed to update achievement rate:', error);
+            }
+        }
+        
+        // 日付表示を更新
+        function updateDateDisplay() {
+            const year = selectedDate.getFullYear();
+            const month = selectedDate.getMonth() + 1;
+            const date = selectedDate.getDate();
+            const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+            const dayName = dayNames[selectedDate.getDay()];
+            
+            document.getElementById('dateDisplay').textContent = 
+                `${year}年${month}月${date}日（${dayName}）`;
+        }
+        
+        // タスクを表示
+        function renderTasks() {
+            const taskList = document.getElementById('taskList');
+            const emptyState = document.getElementById('emptyState');
+            const taskCount = document.getElementById('taskCount');
+            const taskLimitWarning = document.getElementById('taskLimitWarning');
+            
+            taskCount.textContent = `(${tasks.length}/5)`;
+            
+            if (tasks.length === 0) {
+                taskList.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                taskLimitWarning.classList.add('hidden');
+                return;
+            }
+            
+            emptyState.classList.add('hidden');
+            
+            if (tasks.length >= 5) {
+                taskLimitWarning.classList.remove('hidden');
+            } else {
+                taskLimitWarning.classList.add('hidden');
+            }
+            
+            taskList.innerHTML = tasks.map(task => {
+                const project = projects.find(p => p.id === task.project_id);
+                const projectColor = project ? project.color : '#6366f1';
+                const isEditable = isTaskEditable(selectedDate.toISOString().split('T')[0]);
+                
+                return `
+                    <div class="task-item ${task.is_completed ? 'completed' : ''}">
+                        <input type="checkbox" 
+                               class="task-checkbox" 
+                               ${task.is_completed ? 'checked' : ''}
+                               ${!isEditable ? 'disabled' : ''}
+                               onchange="toggleTask('${task.id}', this.checked)">
+                        <div class="task-content">
+                            <div class="task-title ${task.is_completed ? 'completed' : ''}">${task.title}</div>
+                            <div class="task-meta">
+                                ${project ? `<span class="task-project" style="background: ${projectColor}20; color: ${projectColor};">${project.title}</span>` : ''}
+                                ${task.description ? `<span><i class="fas fa-align-left"></i> ${task.description.substring(0, 50)}${task.description.length > 50 ? '...' : ''}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="task-actions">
+                            <button class="icon-btn" 
+                                    onclick="editTask('${task.id}')"
+                                    ${!isEditable ? 'disabled' : ''}>
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="icon-btn delete" 
+                                    onclick="deleteTask('${task.id}')"
+                                    ${!isEditable ? 'disabled' : ''}>
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // 編集可能性をチェック
+        function checkEditability() {
+            const dateStr = selectedDate.toISOString().split('T')[0];
+            const isEditable = isTaskEditable(dateStr);
+            const editWarning = document.getElementById('editWarning');
+            const addTaskBtn = document.getElementById('addTaskBtn');
+            
+            if (!isEditable) {
+                editWarning.classList.remove('hidden');
+                addTaskBtn.disabled = true;
+                addTaskBtn.style.opacity = '0.5';
+                addTaskBtn.style.cursor = 'not-allowed';
+            } else {
+                editWarning.classList.add('hidden');
+                addTaskBtn.disabled = false;
+                addTaskBtn.style.opacity = '1';
+                addTaskBtn.style.cursor = 'pointer';
+            }
+        }
+        
+        // 日付を変更
+        function changeDate(days) {
+            selectedDate.setDate(selectedDate.getDate() + days);
+            updateDateDisplay();
+            checkEditability();
+            loadTasks();
+        }
+        
+        // 今日に戻る
+        function goToToday() {
+            selectedDate = new Date();
+            updateDateDisplay();
+            checkEditability();
+            loadTasks();
+        }
+        
+        // タスク追加モーダルを表示
+        function showAddTaskModal() {
+            const dateStr = selectedDate.toISOString().split('T')[0];
+            if (!isTaskEditable(dateStr)) {
+                alert('この日付のタスクは編集できません');
+                return;
+            }
+            
+            if (tasks.length >= 5) {
+                alert('1日に設定できるタスクは5個までです');
+                return;
+            }
+            
+            editingTaskId = null;
+            document.getElementById('modalTitle').textContent = '新しいタスクを追加';
+            document.getElementById('taskForm').reset();
+            document.getElementById('taskModal').classList.add('active');
+        }
+        
+        // タスク編集モーダルを表示
+        function editTask(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            
+            editingTaskId = taskId;
+            document.getElementById('modalTitle').textContent = 'タスクを編集';
+            document.getElementById('taskTitle').value = task.title;
+            document.getElementById('taskDescription').value = task.description || '';
+            document.getElementById('taskProject').value = task.project_id || '';
+            document.getElementById('taskModal').classList.add('active');
+        }
+        
+        // モーダルを閉じる
+        function closeTaskModal() {
+            document.getElementById('taskModal').classList.remove('active');
+            editingTaskId = null;
+        }
+        
+        // タスクフォーム送信
+        document.getElementById('taskForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const title = document.getElementById('taskTitle').value.trim();
+            const description = document.getElementById('taskDescription').value.trim();
+            const projectId = document.getElementById('taskProject').value;
+            
+            try {
+                const taskDate = new Date(selectedDate);
+                taskDate.setHours(12, 0, 0, 0); // 正午に設定
+                
+                const taskData = {
+                    user_id: currentUser.id,
+                    title: title,
+                    description: description,
+                    project_id: projectId || null,
+                    goal_id: null,
+                    date: taskDate.toISOString()
+                };
+                
+                if (editingTaskId) {
+                    await TaskAPI.update(editingTaskId, taskData);
+                } else {
+                    await TaskAPI.create(taskData);
+                }
+                
+                closeTaskModal();
+                await loadTasks();
+            } catch (error) {
+                console.error('Failed to save task:', error);
+                alert('タスクの保存に失敗しました');
+            }
+        });
+        
+        // タスクの完了状態を切り替え
+        async function toggleTask(taskId, isCompleted) {
+            try {
+                await TaskAPI.update(taskId, { is_completed: isCompleted });
+                
+                // タスクを再読み込み
+                await loadTasks();
+                
+                // 達成率を計算して更新
+                await updateAchievementRate();
+            } catch (error) {
+                console.error('Failed to toggle task:', error);
+                alert('タスクの更新に失敗しました');
+                await loadTasks(); // エラー時も再読み込み
+            }
+        }
+        
+        // タスクを削除
+        async function deleteTask(taskId) {
+            if (!confirm('このタスクを削除しますか？')) return;
+            
+            try {
+                await TaskAPI.delete(taskId);
+                await loadTasks();
+                await updateAchievementRate();
+            } catch (error) {
+                console.error('Failed to delete task:', error);
+                alert('タスクの削除に失敗しました');
+            }
+        }
+        
+        // 達成率を更新
+        async function updateAchievementRate() {
+            try {
+                const dateStr = selectedDate.toISOString().split('T')[0];
+                const today = new Date().toISOString().split('T')[0];
+                
+                // 今日のタスクのみ達成率に反映
+                if (dateStr !== today) return;
+                
+                const completedTasks = tasks.filter(t => t.is_completed).length;
+                const totalTasks = tasks.length;
+                const achievementRate = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+                
+                // 経験値を計算
+                const expGained = completedTasks * POINT_VALUES.daily;
+                
+                // 日次達成記録を作成/更新
+                const achievement = {
+                    user_id: currentUser.id,
+                    date: new Date().toISOString(),
+                    achievement_rate: achievementRate,
+                    tasks_set: totalTasks,
+                    tasks_completed: completedTasks,
+                    exp_gained: expGained,
+                    bonus_exp: 0
+                };
+                
+                await DailyAchievementAPI.create(achievement);
+                
+                // ユーザーの経験値と達成率を更新
+                const user = await fetch(`tables/users/${currentUser.id}`).then(r => r.json());
+                const newTotalExp = user.total_exp + expGained;
+                
+                // 累計達成率を再計算
+                const allGoals = await GoalAPI.getAll(currentUser.id);
+                const totalGoalsSet = allGoals.length;
+                const totalGoalsAchieved = allGoals.filter(g => g.is_completed).length;
+                const newAchievementRate = calculateAchievementRate(totalGoalsSet, totalGoalsAchieved);
+                
+                // レベルを計算
+                const newLevel = calculateLevel(newTotalExp, newAchievementRate);
+                
+                await updateUser(currentUser.id, {
+                    total_exp: newTotalExp,
+                    level: newLevel,
+                    total_achievement_rate: newAchievementRate,
+                    total_goals_set: totalGoalsSet,
+                    total_goals_achieved: totalGoalsAchieved
+                });
+                
+            } catch (error) {
+                console.error('Failed to update achievement rate:', error);
+            }
+        }
+        
+        // 初期化実行
+        init();
+    </script>
+</body>
+</html>

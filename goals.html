@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>目標管理 - Quest Task Manager</title>
+    <link rel="stylesheet" href="common.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <style>
+        .navbar {
+            background: var(--dark-card);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .navbar-menu { display: flex; gap: 1rem; align-items: center; }
+        .navbar-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        .navbar-link:hover, .navbar-link.active {
+            color: var(--text-primary);
+            background: var(--dark-card-hover);
+        }
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+        .tab {
+            padding: 0.75rem 1.5rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-weight: 500;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.3s;
+        }
+        .tab.active { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+        .goal-list { display: flex; flex-direction: column; gap: 1rem; }
+        .goal-item {
+            background: var(--dark-card);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .goal-item:hover { border-color: var(--primary-color); }
+        .goal-checkbox { width: 24px; height: 24px; cursor: pointer; accent-color: var(--success-color); }
+        .goal-content { flex: 1; }
+        .goal-title { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.5rem; }
+        .goal-title.completed { text-decoration: line-through; color: var(--text-secondary); }
+        .goal-meta { display: flex; gap: 1rem; color: var(--text-secondary); font-size: 0.875rem; }
+        .goal-points {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.25rem 0.75rem;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            border-radius: 12px;
+            font-weight: 600;
+            color: white;
+        }
+        .goal-actions { display: flex; gap: 0.5rem; }
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: none;
+            background: var(--dark-bg);
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+        .icon-btn:hover { background: var(--primary-color); color: white; }
+        .icon-btn.delete:hover { background: var(--danger-color); }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">🎮 Quest Task Manager</div>
+        <div class="navbar-menu">
+            <a href="dashboard.html" class="navbar-link"><i class="fas fa-home"></i> ダッシュボード</a>
+            <a href="tasks.html" class="navbar-link"><i class="fas fa-tasks"></i> タスク</a>
+            <a href="goals.html" class="navbar-link active"><i class="fas fa-bullseye"></i> 目標</a>
+            <a href="projects.html" class="navbar-link"><i class="fas fa-folder"></i> プロジェクト</a>
+            <a href="mindmap.html" class="navbar-link"><i class="fas fa-project-diagram"></i> マップ</a>
+            <button onclick="logout()" class="btn btn-danger"><i class="fas fa-sign-out-alt"></i> ログアウト</button>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <div class="tabs">
+            <div class="tab active" data-type="yearly" onclick="switchTab('yearly')">年間目標 (365pt)</div>
+            <div class="tab" data-type="monthly" onclick="switchTab('monthly')">月間目標 (30pt)</div>
+            <div class="tab" data-type="weekly" onclick="switchTab('weekly')">週間目標 (7pt)</div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-bullseye"></i> <span id="goalTypeTitle">年間目標</span>
+                <button class="btn btn-primary" onclick="showAddGoalModal()" style="margin-left: auto;">
+                    <i class="fas fa-plus"></i> 目標を追加
+                </button>
+            </div>
+            <div id="goalList" class="goal-list"></div>
+            <div id="emptyState" class="text-center" style="padding: 3rem; color: var(--text-secondary);">
+                <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+                <p>目標がまだありません</p>
+            </div>
+        </div>
+    </div>
+    
+    <div id="goalModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header"><span id="modalTitle">新しい目標を追加</span></div>
+            <form id="goalForm">
+                <div class="form-group">
+                    <label class="form-label" for="goalTitle">目標名 *</label>
+                    <input type="text" id="goalTitle" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="goalDescription">説明（任意）</label>
+                    <textarea id="goalDescription" class="form-input form-textarea"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="goalProject">プロジェクト（任意）</label>
+                    <select id="goalProject" class="form-input form-select">
+                        <option value="">プロジェクトを選択...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="goalDeadline">期限 *</label>
+                    <input type="datetime-local" id="goalDeadline" class="form-input" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeGoalModal()">キャンセル</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> 保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script src="gamification.js"></script>
+    <script>
+        const currentUser = requireAuth();
+        let currentType = 'yearly';
+        let goals = [];
+        let projects = [];
+        let editingGoalId = null;
+        
+        async function init() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const typeParam = urlParams.get('type');
+            if (typeParam) currentType = typeParam;
+            
+            switchTab(currentType);
+            await loadProjects();
+            await loadGoals();
+        }
+        
+        async function loadProjects() {
+            projects = await ProjectAPI.getAll(currentUser.id);
+            const select = document.getElementById('goalProject');
+            select.innerHTML = '<option value="">プロジェクトを選択...</option>';
+            projects.forEach(p => {
+                const option = document.createElement('option');
+                option.value = p.id;
+                option.textContent = p.title;
+                select.appendChild(option);
+            });
+        }
+        
+        async function loadGoals() {
+            goals = await GoalAPI.getAll(currentUser.id, currentType);
+            renderGoals();
+        }
+        
+        function switchTab(type) {
+            currentType = type;
+            document.querySelectorAll('.tab').forEach(t => {
+                t.classList.toggle('active', t.dataset.type === type);
+            });
+            
+            const titles = { yearly: '年間目標', monthly: '月間目標', weekly: '週間目標' };
+            document.getElementById('goalTypeTitle').textContent = titles[type];
+            loadGoals();
+        }
+        
+        function renderGoals() {
+            const list = document.getElementById('goalList');
+            const empty = document.getElementById('emptyState');
+            
+            if (goals.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            
+            empty.classList.add('hidden');
+            list.innerHTML = goals.map(goal => {
+                const project = projects.find(p => p.id === goal.project_id);
+                const points = POINT_VALUES[goal.type];
+                const deadline = new Date(goal.deadline).toLocaleDateString('ja-JP');
+                
+                return `
+                    <div class="goal-item">
+                        <input type="checkbox" class="goal-checkbox" ${goal.is_completed ? 'checked' : ''} 
+                               onchange="toggleGoal('${goal.id}', this.checked)">
+                        <div class="goal-content">
+                            <div class="goal-title ${goal.is_completed ? 'completed' : ''}">${goal.title}</div>
+                            <div class="goal-meta">
+                                <span class="goal-points"><i class="fas fa-star"></i> ${points}pt</span>
+                                ${project ? `<span><i class="fas fa-folder"></i> ${project.title}</span>` : ''}
+                                <span><i class="fas fa-calendar"></i> ${deadline}</span>
+                            </div>
+                        </div>
+                        <div class="goal-actions">
+                            <button class="icon-btn" onclick="editGoal('${goal.id}')"><i class="fas fa-edit"></i></button>
+                            <button class="icon-btn delete" onclick="deleteGoal('${goal.id}')"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function showAddGoalModal() {
+            editingGoalId = null;
+            document.getElementById('modalTitle').textContent = '新しい目標を追加';
+            document.getElementById('goalForm').reset();
+            document.getElementById('goalModal').classList.add('active');
+        }
+        
+        function editGoal(id) {
+            const goal = goals.find(g => g.id === id);
+            if (!goal) return;
+            
+            editingGoalId = id;
+            document.getElementById('modalTitle').textContent = '目標を編集';
+            document.getElementById('goalTitle').value = goal.title;
+            document.getElementById('goalDescription').value = goal.description || '';
+            document.getElementById('goalProject').value = goal.project_id || '';
+            
+            const deadline = new Date(goal.deadline);
+            const localDeadline = new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60000)
+                .toISOString().slice(0, 16);
+            document.getElementById('goalDeadline').value = localDeadline;
+            
+            document.getElementById('goalModal').classList.add('active');
+        }
+        
+        function closeGoalModal() {
+            document.getElementById('goalModal').classList.remove('active');
+            editingGoalId = null;
+        }
+        
+        document.getElementById('goalForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const goalData = {
+                user_id: currentUser.id,
+                title: document.getElementById('goalTitle').value.trim(),
+                description: document.getElementById('goalDescription').value.trim(),
+                project_id: document.getElementById('goalProject').value || null,
+                type: currentType,
+                points: POINT_VALUES[currentType],
+                deadline: new Date(document.getElementById('goalDeadline').value).toISOString(),
+                is_completed: false,
+                is_expired: false
+            };
+            
+            try {
+                if (editingGoalId) {
+                    await GoalAPI.update(editingGoalId, goalData);
+                } else {
+                    await GoalAPI.create(goalData);
+                }
+                closeGoalModal();
+                await loadGoals();
+            } catch (error) {
+                console.error('Failed to save goal:', error);
+                alert('目標の保存に失敗しました');
+            }
+        });
+        
+        async function toggleGoal(id, isCompleted) {
+            try {
+                await GoalAPI.update(id, { is_completed: isCompleted });
+                await loadGoals();
+                await updateUserStats();
+            } catch (error) {
+                console.error('Failed to toggle goal:', error);
+            }
+        }
+        
+        async function deleteGoal(id) {
+            if (!confirm('この目標を削除しますか？')) return;
+            try {
+                await GoalAPI.delete(id);
+                await loadGoals();
+                await updateUserStats();
+            } catch (error) {
+                console.error('Failed to delete goal:', error);
+            }
+        }
+        
+        async function updateUserStats() {
+            try {
+                // 達成率を日間タスクベースで計算
+                const achievementRate = await calculateAchievementRate(currentUser.id);
+                
+                // 目標の統計
+                const allGoals = await GoalAPI.getAll(currentUser.id);
+                const totalSet = allGoals.length;
+                const totalAchieved = allGoals.filter(g => g.is_completed).length;
+                
+                // 完了した目標から経験値を計算
+                const completedGoals = allGoals.filter(g => g.is_completed);
+                const totalExp = completedGoals.reduce((sum, g) => sum + g.points, 0);
+                
+                // レベルを計算
+                const level = calculateLevel(totalExp, achievementRate);
+                
+                await updateUser(currentUser.id, {
+                    total_exp: totalExp,
+                    level: level,
+                    total_achievement_rate: achievementRate,
+                    total_goals_set: totalSet,
+                    total_goals_achieved: totalAchieved
+                });
+            } catch (error) {
+                console.error('Failed to update user stats:', error);
+            }
+        }
+        
+        init();
+    </script>
+</body>
+</html>

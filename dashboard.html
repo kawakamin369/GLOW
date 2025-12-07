@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ダッシュボード - Quest Task Manager</title>
+    <link rel="stylesheet" href="common.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .navbar {
+            background: var(--dark-card);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .navbar-menu {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .navbar-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        
+        .navbar-link:hover, .navbar-link.active {
+            color: var(--text-primary);
+            background: var(--dark-card-hover);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: var(--dark-card);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .stat-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.75rem;
+        }
+        
+        .stat-icon.primary { background: linear-gradient(135deg, var(--primary-color), var(--primary-dark)); }
+        .stat-icon.secondary { background: linear-gradient(135deg, var(--secondary-color), #db2777); }
+        .stat-icon.success { background: linear-gradient(135deg, var(--success-color), #059669); }
+        .stat-icon.warning { background: linear-gradient(135deg, var(--warning-color), #d97706); }
+        
+        .stat-content {
+            flex: 1;
+        }
+        
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        
+        .avatar-card {
+            text-align: center;
+            padding: 2rem;
+        }
+        
+        .avatar-display {
+            width: 200px;
+            height: 200px;
+            margin: 0 auto 1rem;
+            background: linear-gradient(135deg, var(--dark-bg), var(--dark-card-hover));
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8rem;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+        
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+        
+        .action-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1.5rem;
+            background: var(--dark-card);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+        
+        .action-btn:hover {
+            border-color: var(--primary-color);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(99, 102, 241, 0.3);
+        }
+        
+        .action-icon {
+            font-size: 2rem;
+        }
+        
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 1rem;
+            }
+            
+            .navbar-menu {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ナビゲーションバー -->
+    <nav class="navbar">
+        <div class="navbar-brand">🎮 Quest Task Manager</div>
+        <div class="navbar-menu">
+            <a href="dashboard.html" class="navbar-link active">
+                <i class="fas fa-home"></i> ダッシュボード
+            </a>
+            <a href="tasks.html" class="navbar-link">
+                <i class="fas fa-tasks"></i> タスク
+            </a>
+            <a href="goals.html" class="navbar-link">
+                <i class="fas fa-bullseye"></i> 目標
+            </a>
+            <a href="projects.html" class="navbar-link">
+                <i class="fas fa-folder"></i> プロジェクト
+            </a>
+            <a href="mindmap.html" class="navbar-link">
+                <i class="fas fa-project-diagram"></i> マップ
+            </a>
+            <button onclick="logout()" class="btn btn-danger">
+                <i class="fas fa-sign-out-alt"></i> ログアウト
+            </button>
+        </div>
+    </nav>
+    
+    <div class="container-fluid">
+        <!-- ステータス統計 -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon primary">
+                    <i class="fas fa-trophy"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">現在のレベル</div>
+                    <div class="stat-value" id="currentLevel">0</div>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-icon secondary">
+                    <i class="fas fa-star"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">累積経験値</div>
+                    <div class="stat-value" id="totalExp">0</div>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-icon success">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">累計達成率</div>
+                    <div class="stat-value" id="achievementRate">0%</div>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-icon warning">
+                    <i class="fas fa-fire"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">連続達成日数</div>
+                    <div class="stat-value" id="consecutiveDays">0日</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- メインコンテンツ -->
+        <div class="grid grid-2">
+            <!-- アバター＆レベル情報 -->
+            <div class="card avatar-card">
+                <div class="card-header text-center">
+                    <i class="fas fa-user-circle"></i> プレイヤー情報
+                </div>
+                <div class="avatar-display">
+                    🧑‍🚀
+                </div>
+                <h2 id="playerName" style="margin-bottom: 1rem;">冒険者</h2>
+                <div class="level-badge">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>Lv.<span id="playerLevel">0</span></span>
+                </div>
+                <div style="margin-top: 1.5rem;">
+                    <div style="margin-bottom: 0.5rem; display: flex; justify-content: space-between; color: var(--text-secondary); font-size: 0.875rem;">
+                        <span>次のレベルまで</span>
+                        <span id="expProgress">0 / 0</span>
+                    </div>
+                    <div class="exp-bar">
+                        <div class="exp-bar-fill" id="expBarFill" style="width: 0%;">
+                            <span class="exp-bar-text" id="expBarText">0%</span>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+                    <p style="color: var(--text-secondary); font-size: 0.875rem;">
+                        <i class="fas fa-bullseye"></i> 
+                        達成した目標: <strong id="goalsAchieved">0</strong> / <strong id="goalsSet">0</strong>
+                    </p>
+                </div>
+            </div>
+            
+            <!-- 達成率チャート -->
+            <div class="card">
+                <div class="card-header">
+                    <i class="fas fa-chart-pie"></i> 達成率の推移
+                </div>
+                <div class="chart-container">
+                    <canvas id="achievementChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- クイックアクション -->
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <i class="fas fa-bolt"></i> クイックアクション
+            </div>
+            <div class="quick-actions">
+                <a href="tasks.html" class="action-btn">
+                    <div class="action-icon">📝</div>
+                    <div>今日のタスク</div>
+                </a>
+                <a href="goals.html?type=weekly" class="action-btn">
+                    <div class="action-icon">🎯</div>
+                    <div>週間目標</div>
+                </a>
+                <a href="goals.html?type=monthly" class="action-btn">
+                    <div class="action-icon">📅</div>
+                    <div>月間目標</div>
+                </a>
+                <a href="projects.html" class="action-btn">
+                    <div class="action-icon">📂</div>
+                    <div>プロジェクト</div>
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script src="gamification.js"></script>
+    <script>
+        // 認証チェック
+        const currentUser = requireAuth();
+        
+       async function loadDashboard() {
+            try {
+                // ユーザー情報の取得(最新の状態を取得)
+                const response = await fetch(`tables/users/${currentUser.id}`);
+                const user = await response.json();
+                
+                // 達成率を再計算して最新の状態を取得
+                const achievementRate = await calculateAchievementRate(currentUser.id);
+                
+                // 達成率が変わっていたら更新
+                if (Math.abs(user.total_achievement_rate - achievementRate) > 0.1) {
+                    const newLevel = calculateLevel(user.total_exp, achievementRate);
+                    await updateUser(currentUser.id, {
+                        total_achievement_rate: achievementRate,
+                        level: newLevel
+                    });
+                    user.total_achievement_rate = achievementRate;
+                    user.level = newLevel;
+                }
+                
+                // ローカルストレージも更新
+                delete user.password;
+                saveCurrentUser(user);
+                
+                // 基本情報の表示
+                document.getElementById('playerName').textContent = user.username;
+                document.getElementById('currentLevel').textContent = user.level;
+                document.getElementById('playerLevel').textContent = user.level;
+                document.getElementById('totalExp').textContent = user.total_exp + ' pt';
+                document.getElementById('achievementRate').textContent = user.total_achievement_rate.toFixed(1) + '%';
+                document.getElementById('consecutiveDays').textContent = user.consecutive_days + '日';
+                document.getElementById('goalsSet').textContent = user.total_goals_set;
+                document.getElementById('goalsAchieved').textContent = user.total_goals_achieved;
+                
+                // 経験値バーの表示
+                const expBar = calculateExpBarPercentage(user.total_exp, user.level);
+                document.getElementById('expBarFill').style.width = expBar.percentage + '%';
+                document.getElementById('expBarText').textContent = expBar.percentage + '%';
+                document.getElementById('expProgress').textContent = 
+                    `${expBar.currentLevelExp} / ${expBar.nextLevelExp} pt`;
+        
+        // 達成率チャートの描画
+        async function drawAchievementChart(userId) {
+            try {
+                const achievements = await DailyAchievementAPI.getRecent(userId, 7);
+                
+                // 過去7日分のデータを準備
+                const dates = [];
+                const rates = [];
+                const today = new Date();
+                
+                for (let i = 6; i >= 0; i--) {
+                    const date = new Date(today);
+                    date.setDate(date.getDate() - i);
+                    const dateStr = date.toISOString().split('T')[0];
+                    dates.push(dateStr);
+                    
+                    const achievement = achievements.find(a => 
+                        new Date(a.date).toISOString().split('T')[0] === dateStr
+                    );
+                    
+                    rates.push(achievement ? achievement.achievement_rate : 0);
+                }
+                
+                const ctx = document.getElementById('achievementChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: dates.map(d => {
+                            const date = new Date(d);
+                            return `${date.getMonth() + 1}/${date.getDate()}`;
+                        }),
+                        datasets: [{
+                            label: '達成率 (%)',
+                            data: rates,
+                            borderColor: '#6366f1',
+                            backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: {
+                                    color: '#cbd5e1',
+                                    callback: function(value) {
+                                        return value + '%';
+                                    }
+                                },
+                                grid: {
+                                    color: 'rgba(203, 213, 225, 0.1)'
+                                }
+                            },
+                            x: {
+                                ticks: {
+                                    color: '#cbd5e1'
+                                },
+                                grid: {
+                                    color: 'rgba(203, 213, 225, 0.1)'
+                                }
+                            }
+                        }
+                    }
+                });
+            } 
+            catch (error) {
+                console.error('Failed to draw chart:', error);
+            }
+            
+        }
+        // ダッシュボードの読み込み
+        loadDashboard();
+    </script>
+</body>
+</html>

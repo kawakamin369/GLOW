@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>プロジェクト管理 - Quest Task Manager</title>
+    <link rel="stylesheet" href="common.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <style>
+        .navbar {
+            background: var(--dark-card);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .navbar-menu { display: flex; gap: 1rem; align-items: center; }
+        .navbar-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        .navbar-link:hover, .navbar-link.active {
+            color: var(--text-primary);
+            background: var(--dark-card-hover);
+        }
+        .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+        .project-card {
+            background: var(--dark-card);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border-left: 4px solid;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .project-card:hover { transform: translateY(-4px); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4); }
+        .project-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem; }
+        .project-title { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.5rem; }
+        .project-description { color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 1rem; }
+        .project-meta { display: flex; gap: 1rem; font-size: 0.875rem; color: var(--text-secondary); }
+        .project-actions { display: flex; gap: 0.5rem; }
+        .icon-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: none;
+            background: var(--dark-bg);
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+        .icon-btn:hover { background: var(--primary-color); color: white; }
+        .icon-btn.delete:hover { background: var(--danger-color); }
+        .color-picker { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .color-option {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.3s;
+        }
+        .color-option.selected { border-color: white; transform: scale(1.1); }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">🎮 Quest Task Manager</div>
+        <div class="navbar-menu">
+            <a href="dashboard.html" class="navbar-link"><i class="fas fa-home"></i> ダッシュボード</a>
+            <a href="tasks.html" class="navbar-link"><i class="fas fa-tasks"></i> タスク</a>
+            <a href="goals.html" class="navbar-link"><i class="fas fa-bullseye"></i> 目標</a>
+            <a href="projects.html" class="navbar-link active"><i class="fas fa-folder"></i> プロジェクト</a>
+            <a href="mindmap.html" class="navbar-link"><i class="fas fa-project-diagram"></i> マップ</a>
+            <button onclick="logout()" class="btn btn-danger"><i class="fas fa-sign-out-alt"></i> ログアウト</button>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <div class="card" style="margin-bottom: 2rem;">
+            <div class="card-header">
+                <i class="fas fa-folder-open"></i> プロジェクト一覧
+                <button class="btn btn-primary" onclick="showAddProjectModal()" style="margin-left: auto;">
+                    <i class="fas fa-plus"></i> プロジェクトを追加
+                </button>
+            </div>
+        </div>
+        
+        <div id="projectGrid" class="project-grid"></div>
+        <div id="emptyState" class="card text-center" style="padding: 3rem; color: var(--text-secondary);">
+            <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+            <p>プロジェクトがまだありません</p>
+        </div>
+    </div>
+    
+    <div id="projectModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header"><span id="modalTitle">新しいプロジェクトを追加</span></div>
+            <form id="projectForm">
+                <div class="form-group">
+                    <label class="form-label" for="projectTitle">プロジェクト名 *</label>
+                    <input type="text" id="projectTitle" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="projectDescription">説明</label>
+                    <textarea id="projectDescription" class="form-input form-textarea"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">カラー *</label>
+                    <div class="color-picker">
+                        <div class="color-option selected" style="background: #6366f1;" data-color="#6366f1"></div>
+                        <div class="color-option" style="background: #ec4899;" data-color="#ec4899"></div>
+                        <div class="color-option" style="background: #10b981;" data-color="#10b981"></div>
+                        <div class="color-option" style="background: #f59e0b;" data-color="#f59e0b"></div>
+                        <div class="color-option" style="background: #ef4444;" data-color="#ef4444"></div>
+                        <div class="color-option" style="background: #8b5cf6;" data-color="#8b5cf6"></div>
+                        <div class="color-option" style="background: #06b6d4;" data-color="#06b6d4"></div>
+                        <div class="color-option" style="background: #84cc16;" data-color="#84cc16"></div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="projectStatus">ステータス</label>
+                    <select id="projectStatus" class="form-input form-select">
+                        <option value="active">アクティブ</option>
+                        <option value="completed">完了</option>
+                        <option value="archived">アーカイブ</option>
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeProjectModal()">キャンセル</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> 保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        const currentUser = requireAuth();
+        let projects = [];
+        let editingProjectId = null;
+        let selectedColor = '#6366f1';
+        
+        async function init() {
+            setupColorPicker();
+            await loadProjects();
+        }
+        
+        function setupColorPicker() {
+            document.querySelectorAll('.color-option').forEach(option => {
+                option.addEventListener('click', () => {
+                    document.querySelectorAll('.color-option').forEach(o => o.classList.remove('selected'));
+                    option.classList.add('selected');
+                    selectedColor = option.dataset.color;
+                });
+            });
+        }
+        
+        async function loadProjects() {
+            projects = await ProjectAPI.getAll(currentUser.id);
+            renderProjects();
+        }
+        
+        function renderProjects() {
+            const grid = document.getElementById('projectGrid');
+            const empty = document.getElementById('emptyState');
+            
+            if (projects.length === 0) {
+                grid.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            
+            empty.classList.add('hidden');
+            grid.innerHTML = projects.map(project => `
+                <div class="project-card" style="border-left-color: ${project.color};">
+                    <div class="project-header">
+                        <div>
+                            <div class="project-title">${project.title}</div>
+                            <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase;">
+                                ${project.status === 'active' ? '🟢 アクティブ' : project.status === 'completed' ? '✅ 完了' : '📦 アーカイブ'}
+                            </span>
+                        </div>
+                        <div class="project-actions">
+                            <button class="icon-btn" onclick="editProject('${project.id}')"><i class="fas fa-edit"></i></button>
+                            <button class="icon-btn delete" onclick="deleteProject('${project.id}')"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                    <div class="project-description">${project.description || '説明なし'}</div>
+                    <div class="project-meta">
+                        <span><i class="fas fa-calendar"></i> ${new Date(project.created_at).toLocaleDateString('ja-JP')}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function showAddProjectModal() {
+            editingProjectId = null;
+            document.getElementById('modalTitle').textContent = '新しいプロジェクトを追加';
+            document.getElementById('projectForm').reset();
+            document.querySelectorAll('.color-option').forEach(o => o.classList.remove('selected'));
+            document.querySelector('.color-option').classList.add('selected');
+            selectedColor = '#6366f1';
+            document.getElementById('projectModal').classList.add('active');
+        }
+        
+        function editProject(id) {
+            const project = projects.find(p => p.id === id);
+            if (!project) return;
+            
+            editingProjectId = id;
+            document.getElementById('modalTitle').textContent = 'プロジェクトを編集';
+            document.getElementById('projectTitle').value = project.title;
+            document.getElementById('projectDescription').value = project.description || '';
+            document.getElementById('projectStatus').value = project.status;
+            
+            document.querySelectorAll('.color-option').forEach(o => {
+                o.classList.toggle('selected', o.dataset.color === project.color);
+            });
+            selectedColor = project.color;
+            
+            document.getElementById('projectModal').classList.add('active');
+        }
+        
+        function closeProjectModal() {
+            document.getElementById('projectModal').classList.remove('active');
+            editingProjectId = null;
+        }
+        
+        document.getElementById('projectForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const projectData = {
+                user_id: currentUser.id,
+                title: document.getElementById('projectTitle').value.trim(),
+                description: document.getElementById('projectDescription').value.trim(),
+                color: selectedColor,
+                status: document.getElementById('projectStatus').value,
+                start_date: new Date().toISOString()
+            };
+            
+            try {
+                if (editingProjectId) {
+                    await ProjectAPI.update(editingProjectId, projectData);
+                } else {
+                    await ProjectAPI.create(projectData);
+                }
+                closeProjectModal();
+                await loadProjects();
+            } catch (error) {
+                console.error('Failed to save project:', error);
+                alert('プロジェクトの保存に失敗しました');
+            }
+        });
+        
+        async function deleteProject(id) {
+            if (!confirm('このプロジェクトを削除しますか？関連する目標やタスクも影響を受ける可能性があります。')) return;
+            try {
+                await ProjectAPI.delete(id);
+                await loadProjects();
+            } catch (error) {
+                console.error('Failed to delete project:', error);
+            }
+        }
+        
+        init();
+    </script>
+</body>
+</html>

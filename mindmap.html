@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マインドマップ - Quest Task Manager</title>
+    <link rel="stylesheet" href="common.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <style>
+        .navbar {
+            background: var(--dark-card);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .navbar-menu { display: flex; gap: 1rem; align-items: center; }
+        .navbar-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        .navbar-link:hover, .navbar-link.active {
+            color: var(--text-primary);
+            background: var(--dark-card-hover);
+        }
+        
+        #mindmapCanvas {
+            width: 100%;
+            height: calc(100vh - 200px);
+            background: var(--dark-bg);
+            border-radius: 12px;
+            cursor: grab;
+        }
+        
+        #mindmapCanvas:active {
+            cursor: grabbing;
+        }
+        
+        .legend {
+            display: flex;
+            gap: 2rem;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">🎮 Quest Task Manager</div>
+        <div class="navbar-menu">
+            <a href="dashboard.html" class="navbar-link"><i class="fas fa-home"></i> ダッシュボード</a>
+            <a href="tasks.html" class="navbar-link"><i class="fas fa-tasks"></i> タスク</a>
+            <a href="goals.html" class="navbar-link"><i class="fas fa-bullseye"></i> 目標</a>
+            <a href="projects.html" class="navbar-link"><i class="fas fa-folder"></i> プロジェクト</a>
+            <a href="mindmap.html" class="navbar-link active"><i class="fas fa-project-diagram"></i> マップ</a>
+            <button onclick="logout()" class="btn btn-danger"><i class="fas fa-sign-out-alt"></i> ログアウト</button>
+        </div>
+    </nav>
+    
+    <div class="container-fluid">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-project-diagram"></i> プロジェクト相関マップ
+                <span style="margin-left: auto; color: var(--text-secondary); font-size: 0.875rem;">
+                    ドラッグで移動、ホイールでズーム
+                </span>
+            </div>
+            
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #6366f1;"></div>
+                    <span>プロジェクト</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ec4899;"></div>
+                    <span>目標</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #10b981;"></div>
+                    <span>タスク（完了）</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #f59e0b;"></div>
+                    <span>タスク（未完了）</span>
+                </div>
+            </div>
+            
+            <canvas id="mindmapCanvas"></canvas>
+            
+            <div class="controls">
+                <button class="btn btn-outline" onclick="resetView()">
+                    <i class="fas fa-compress"></i> ビューをリセット
+                </button>
+                <button class="btn btn-outline" onclick="zoomIn()">
+                    <i class="fas fa-search-plus"></i> ズームイン
+                </button>
+                <button class="btn btn-outline" onclick="zoomOut()">
+                    <i class="fas fa-search-minus"></i> ズームアウト
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        const currentUser = requireAuth();
+        
+        const canvas = document.getElementById('mindmapCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let projects = [];
+        let goals = [];
+        let tasks = [];
+        
+        let scale = 1;
+        let offsetX = 0;
+        let offsetY = 0;
+        let isDragging = false;
+        let lastX = 0;
+        let lastY = 0;
+        
+        // Canvas サイズの設定
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            drawMindmap();
+        }
+        
+        // データの読み込み
+        async function loadData() {
+            try {
+                projects = await ProjectAPI.getAll(currentUser.id);
+                goals = await GoalAPI.getAll(currentUser.id);
+                
+                // 今週のタスクを取得
+                const today = new Date();
+                const weekAgo = new Date(today);
+                weekAgo.setDate(today.getDate() - 7);
+                
+                const allTasks = await TaskAPI.getAll(currentUser.id);
+                tasks = allTasks.filter(t => new Date(t.date) >= weekAgo);
+                
+                drawMindmap();
+            } catch (error) {
+                console.error('Failed to load data:', error);
+            }
+        }
+        
+        // マインドマップの描画
+        function drawMindmap() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            
+            // 変換を適用
+            ctx.translate(offsetX, offsetY);
+            ctx.scale(scale, scale);
+            
+            const centerX = canvas.width / 2 / scale - offsetX / scale;
+            const centerY = canvas.height / 2 / scale - offsetY / scale;
+            
+            // 中央にユーザーノードを描画
+            drawNode(centerX, centerY, 60, currentUser.username, '#6366f1', '👤');
+            
+            // プロジェクトを円形に配置
+            const projectRadius = 250;
+            projects.forEach((project, i) => {
+                const angle = (i / projects.length) * Math.PI * 2;
+                const x = centerX + Math.cos(angle) * projectRadius;
+                const y = centerY + Math.sin(angle) * projectRadius;
+                
+                // 中央からプロジェクトへの線
+                drawLine(centerX, centerY, x, y, project.color, 3);
+                
+                // プロジェクトノード
+                drawNode(x, y, 50, project.title, project.color, '📁');
+                
+                // プロジェクトに関連する目標
+                const projectGoals = goals.filter(g => g.project_id === project.id);
+                projectGoals.forEach((goal, j) => {
+                    const goalAngle = angle + (j - projectGoals.length / 2) * 0.3;
+                    const gx = x + Math.cos(goalAngle) * 150;
+                    const gy = y + Math.sin(goalAngle) * 150;
+                    
+                    drawLine(x, y, gx, gy, '#ec4899', 2);
+                    drawNode(gx, gy, 35, goal.title, '#ec4899', '🎯');
+                    
+                    // 目標に関連するタスク
+                    const goalTasks = tasks.filter(t => t.goal_id === goal.id);
+                    goalTasks.forEach((task, k) => {
+                        const taskAngle = goalAngle + (k - goalTasks.length / 2) * 0.2;
+                        const tx = gx + Math.cos(taskAngle) * 100;
+                        const ty = gy + Math.sin(taskAngle) * 100;
+                        
+                        const taskColor = task.is_completed ? '#10b981' : '#f59e0b';
+                        drawLine(gx, gy, tx, ty, taskColor, 1);
+                        drawNode(tx, ty, 25, task.title, taskColor, task.is_completed ? '✅' : '📝');
+                    });
+                });
+                
+                // プロジェクトに直接紐づくタスク（目標なし）
+                const directTasks = tasks.filter(t => t.project_id === project.id && !t.goal_id);
+                directTasks.forEach((task, j) => {
+                    const taskAngle = angle + (j - directTasks.length / 2) * 0.2 + Math.PI / 2;
+                    const tx = x + Math.cos(taskAngle) * 120;
+                    const ty = y + Math.sin(taskAngle) * 120;
+                    
+                    const taskColor = task.is_completed ? '#10b981' : '#f59e0b';
+                    drawLine(x, y, tx, ty, taskColor, 1);
+                    drawNode(tx, ty, 25, task.title, taskColor, task.is_completed ? '✅' : '📝');
+                });
+            });
+            
+            // プロジェクトに紐づかない目標
+            const independentGoals = goals.filter(g => !g.project_id);
+            independentGoals.forEach((goal, i) => {
+                const angle = (i / independentGoals.length) * Math.PI * 2 + Math.PI;
+                const gx = centerX + Math.cos(angle) * 200;
+                const gy = centerY + Math.sin(angle) * 200;
+                
+                drawLine(centerX, centerY, gx, gy, '#ec4899', 2);
+                drawNode(gx, gy, 35, goal.title, '#ec4899', '🎯');
+            });
+            
+            // プロジェクトにも目標にも紐づかないタスク
+            const independentTasks = tasks.filter(t => !t.project_id && !t.goal_id);
+            independentTasks.forEach((task, i) => {
+                const angle = (i / independentTasks.length) * Math.PI * 2 + Math.PI / 4;
+                const tx = centerX + Math.cos(angle) * 150;
+                const ty = centerY + Math.sin(angle) * 150;
+                
+                const taskColor = task.is_completed ? '#10b981' : '#f59e0b';
+                drawLine(centerX, centerY, tx, ty, taskColor, 1);
+                drawNode(tx, ty, 25, task.title, taskColor, task.is_completed ? '✅' : '📝');
+            });
+            
+            ctx.restore();
+        }
+        
+        // ノードを描画
+        function drawNode(x, y, radius, text, color, icon) {
+            // 円
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = color + '20';
+            ctx.fill();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // アイコン
+            ctx.font = `${radius * 0.8}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(icon, x, y);
+            
+            // テキスト
+            ctx.font = `${Math.max(12, radius * 0.3)}px Inter`;
+            ctx.fillStyle = '#f1f5f9';
+            const maxWidth = radius * 2.5;
+            const truncatedText = text.length > 20 ? text.substring(0, 20) + '...' : text;
+            ctx.fillText(truncatedText, x, y + radius + 15);
+        }
+        
+        // 線を描画
+        function drawLine(x1, y1, x2, y2, color, width) {
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = color + '80';
+            ctx.lineWidth = width;
+            ctx.stroke();
+        }
+        
+        // マウスイベント
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            
+            offsetX += dx;
+            offsetY += dy;
+            
+            lastX = e.clientX;
+            lastY = e.clientY;
+            
+            drawMindmap();
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            scale *= delta;
+            scale = Math.max(0.1, Math.min(scale, 3));
+            
+            drawMindmap();
+        });
+        
+        // コントロール関数
+        function resetView() {
+            scale = 1;
+            offsetX = 0;
+            offsetY = 0;
+            drawMindmap();
+        }
+        
+        function zoomIn() {
+            scale *= 1.2;
+            scale = Math.min(scale, 3);
+            drawMindmap();
+        }
+        
+        function zoomOut() {
+            scale *= 0.8;
+            scale = Math.max(scale, 0.1);
+            drawMindmap();
+        }
+        
+        // 初期化
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        loadData();
+    </script>
+</body>
+</html>
